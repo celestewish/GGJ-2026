@@ -57,6 +57,30 @@ public class PlayerSpawn : MonoBehaviour
         return players;
     }
 
+    // Online, controls arrive over the network instead of from a controller on this computer
+    public CharacterParentClass[] SpawnOnlinePlayers(PlayerData[] playerDatas, GameObject[] characterPrefabs, bool puppets)
+    {
+        GetComponent<PlayerInputManager>().DisableJoining();
+
+        this.playerDatas = playerDatas;
+        players = new CharacterParentClass[playerDatas.Length];
+
+        for (int i = 0; i < playerDatas.Length; i++)
+        {
+            PlayerData current = playerDatas[i];
+            if (current.playerIndex == -1) continue;
+
+            players[i] = CharacterParentClass.SpawnWithoutInput(characterPrefabs[current.charID], spawnPositions[i].position, character =>
+            {
+                character.IsPuppet = puppets;
+                character.SetPlayerData(current);
+            });
+            spawnPositions[i].gameObject.SetActive(false);
+        }
+
+        return players;
+    }
+
     // The spawn furthest from everyone else, pulled in from the edge of the float
     public Vector2 GetRespawnPoint(CharacterParentClass respawning)
     {

@@ -59,10 +59,6 @@ public class LawManSpecial : CharacterParentClass
         isSwinging = true;
         batonObject.SetActive(true);
         hitBox.gameObject.SetActive(true);
-        if (audioSource != null && lawManSound != null)
-        {
-            audioSource.PlayOneShot(lawManSound); // non?overlapping SFX [web:152][web:160]
-        }
 
         // The baton's parent already faces where the player is looking
         Quaternion startRot = batonRest * Quaternion.Euler(0f, 0f, -batonSwingAngle * 0.5f);
@@ -83,10 +79,21 @@ public class LawManSpecial : CharacterParentClass
         hitBox.gameObject.SetActive(false);
         isSwinging = false;
     }
+    protected override void PlaySpecialEffects()
+    {
+        if (audioSource != null && lawManSound != null)
+        {
+            audioSource.PlayOneShot(lawManSound);
+        }
+    }
+
     public void OnBatonHit()
     {
-        Debug.Log("Baton hit");
+        PlayEffect(CharacterEffect.Hit);
+    }
 
+    protected override void PlayHitEffects()
+    {
         if (isActiveAndEnabled && audioSource != null && lawManHitSound != null)
         {
             StartCoroutine(PlayHitDelayed(lawManHitSound, 0.2f));
@@ -102,10 +109,9 @@ public class LawManSpecial : CharacterParentClass
         }
     }
 
-    protected override void Death()
+    protected override void PlayFallEffects()
     {
         Instantiate(ConfettiPrefab, transform.position, Quaternion.identity);
-        base.Death();
     }
 
 }

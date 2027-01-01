@@ -992,8 +992,8 @@ MonoBehaviour:
   readySpecial: {fileID: 245056654116730276}
   playerNums:
   - {fileID: 892312457435602118}
-  - {fileID: 2742705548760709928}
   - {fileID: 4418234255171715953}
+  - {fileID: 2742705548760709928}
   - {fileID: 6089396071476733613}
   characterNames:
   - {fileID: 9090559867139213918}

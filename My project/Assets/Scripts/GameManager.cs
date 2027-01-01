@@ -80,7 +80,8 @@ public class GameManager : MonoBehaviour
             manager.joinBehavior = PlayerJoinBehavior.JoinPlayersManually;
             manager.enabled = false;
 
-            StartCoroutine(populatePlayersInGame());
+            // Online matches wait for everyone to load, then spawn players themselves
+            if (!OnlineGame.IsOnline) StartCoroutine(populatePlayersInGame());
 
             remainingPlayers = new PlayerData[4];
             for (int i = 0; i < pDataArray.Length; i++)
@@ -181,7 +182,7 @@ public class GameManager : MonoBehaviour
 
             for (int i = 0; i < cursors.Count; i++)
             {
-                cursors[i].gameObject.SetActive(false);
+                if (cursors[i] != null) cursors[i].gameObject.SetActive(false);
             }
 
             //add position spawning code here
@@ -273,9 +274,68 @@ public class GameManager : MonoBehaviour
 
             //handle game end
             currentState = GameState.Results;
+            if (OnlineGame.IsOnline)
+            {
+                OnlineGame.ReportResult(gameEndPositions);
+                ClearLocalPlayers();
+            }
             SceneManager.LoadScene("EndScene");
         }
     }
+
+    // Forgets who was playing on this computer
+    public void ClearLocalPlayers()
+    {
+        for (int i = 0; i < pDataArray.Length; i++)
+        {
+            pDataArray[i] = new PlayerData(-1, "", null);
+        }
+
+        playersInGame = 0;
+        playersReady = 0;
+    }
+
+    // Online there is one player per computer, so button presses shouldn't add more
+    public void SetLocalJoining(bool allowed)
+    {
+        if (allowed)
+        {
+            manager.EnableJoining();
+            return;
+        }
+
+        manager.DisableJoining();
+        foreach (SelectionCursor cursor in cursors)
+        {
+            if (cursor != null) Destroy(cursor.gameObject);
+        }
+        cursors.Clear();
+        ClearLocalPlayers();
+    }
+
+    public void StartOnlineMatch(PlayerData[] players)
+    {
+        ClearLocalPlayers();
+
+        for (int i = 0; i < pDataArray.Length; i++)
+        {
+            pDataArray[i] = players[i];
+            gameEndPositions[i] = new PlayerData(-1, "", null);
+            if (players[i].playerIndex != -1) playersInGame++;
+        }
+
+        gameStarting = false;
+        startTheGame();
+    }
+
+    public void ShowOnlineResult(PlayerData[] positions)
+    {
+        ClearLocalPlayers();
+        gameEndPositions = positions;
+        currentState = GameState.Results;
+        SceneManager.LoadScene("EndScene");
+    }
+
     public PlayerData[] GetGameEndPlayerPositions()
     {
         return gameEndPositions;

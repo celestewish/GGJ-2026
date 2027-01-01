@@ -306,8 +306,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerUIManager
   playerIcons:
   - {fileID: 2132332271}
-  - {fileID: 1745051929}
   - {fileID: 890143890}
+  - {fileID: 1745051929}
   - {fileID: 1938010833}
   P1_GO: {fileID: 0}
   P2_GO: {fileID: 0}

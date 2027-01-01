@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 public class TricksterSpecial : CharacterParentClass
 {
@@ -32,7 +31,6 @@ public class TricksterSpecial : CharacterParentClass
 
     protected override void PerformSpecial()
     {
-        base.PerformSpecial();
         // Finds prefab and spawns it if possible
         GameObject prefabToSpawn = GetRandomClonePrefab();
         if (prefabToSpawn == null)
@@ -42,28 +40,26 @@ public class TricksterSpecial : CharacterParentClass
         }
 
         Vector3 spawnPos = transform.position + (Vector3)spawnOffset;
-        Quaternion spawnRot = Quaternion.identity;
+
+        SpawnDecoy(prefabToSpawn, spawnPos);
+    }
+
+    // The clones reuse the playable prefabs, so they must not join the match as players
+    private void SpawnDecoy(GameObject prefab, Vector3 position)
+    {
+        CharacterParentClass decoy = SpawnWithoutInput(prefab, position, clone => clone.IsDecoy = true);
+        OnlineGame.ReportDecoy(decoy, prefab);
+        Destroy(decoy.gameObject, decoyLifetime);
+    }
+
+    protected override void PlaySpecialEffects()
+    {
+        base.PlaySpecialEffects();
 
         if (poofPrefab != null)
         {
             Instantiate(poofPrefab, transform.position + Vector3.up * 0.2f, Quaternion.identity);
         }
-        SpawnDecoy(prefabToSpawn, spawnPos, spawnRot);
-    }
-
-    // The clones reuse the playable prefabs, so they must not join the match as players
-    private void SpawnDecoy(GameObject prefab, Vector3 position, Quaternion rotation)
-    {
-        GameObject holder = new GameObject("DecoyHolder");
-        holder.SetActive(false);
-
-        GameObject decoy = Instantiate(prefab, position, rotation, holder.transform);
-        decoy.GetComponent<CharacterParentClass>().IsDecoy = true;
-        decoy.GetComponent<PlayerInput>().enabled = false;
-        decoy.transform.SetParent(null, true);
-
-        Destroy(holder);
-        Destroy(decoy, decoyLifetime);
     }
 
     private GameObject GetRandomClonePrefab()
@@ -76,10 +72,8 @@ public class TricksterSpecial : CharacterParentClass
         return options.Count > 0 ? options[Random.Range(0, options.Count)] : null;
     }
 
-    protected override void Death()
+    protected override void PlayFallEffects()
     {
         Instantiate(ConfettiPrefab, transform.position, Quaternion.identity);
-        base.Death();
-       
     }
 }

@@ -68,12 +68,17 @@ public class CharacterParentClass : MonoBehaviour
     // Decoys are the Trickster's clones: no player, no UI, no lives
     public bool IsDecoy { get; set; }
 
+    // Puppets are drawn on a joining player's screen. The host decides what happens to them.
+    public bool IsPuppet { get; set; }
+
+    private bool isVisible = true;
+
     // A punch and a special can share a hitbox, so only one runs at a time
     protected virtual bool IsSwinging => isAttacking;
 
     protected virtual void Awake()
     {
-        gameManager = FindFirstObjectByType<GameManager>();
+        gameManager = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>();
 
         PlayerUIManager barManager = FindFirstObjectByType<PlayerUIManager>();
         if (barManager != null && !IsDecoy)
@@ -98,6 +103,7 @@ public class CharacterParentClass : MonoBehaviour
         // Set drag to simulate friction
         rb.linearDamping = friction;
         rb.gravityScale = 0; // Assuming top-down; set to 1 for platformer
+        rb.simulated = !IsPuppet;
         hitBox.gameObject.SetActive(false);
         playerName = gameObject.name;
 
@@ -131,7 +137,7 @@ public class CharacterParentClass : MonoBehaviour
 
     protected virtual void Update()
     {
-        if (IsDecoy) return;
+        if (IsDecoy || IsPuppet) return;
 
         GainSpecial(currentSpecial);
         playerUI.IsReady(currentSpecial, maxSpecial);
@@ -155,12 +161,14 @@ public class CharacterParentClass : MonoBehaviour
         }*/
         if (IsDecoy)
         {
+            PlayEffect(CharacterEffect.Fall);
             Destroy(gameObject);
             return;
         }
 
         if (this.gameObject.activeSelf && !isRespawning)
         {
+            PlayEffect(CharacterEffect.Fall);
             lives--;
             playerUI.SetLives(lives);
 
@@ -226,18 +234,145 @@ public class CharacterParentClass : MonoBehaviour
 
     private void SetVisible(SpriteRenderer[] sprites, bool visible)
     {
+        isVisible = visible;
         foreach (SpriteRenderer sprite in sprites)
         {
             if (sprite != null) sprite.enabled = visible;
         }
     }
 
+    // Takes a player who left an online match out of it
+    public void Eliminate()
+    {
+        if (!gameObject.activeSelf) return;
+
+        StopAllCoroutines();
+        isRespawning = false;
+        lives = 1;
+        Death();
+    }
+
+    // --- Online play ---
+
+    // For characters that aren't driven by a controller plugged into this computer
+    public static CharacterParentClass SpawnWithoutInput(GameObject prefab, Vector3 position, Action<CharacterParentClass> setup)
+    {
+        // Under an inactive parent nothing wakes up until setup is done
+        GameObject holder = new GameObject("SpawnHolder");
+        holder.SetActive(false);
+
+        GameObject spawned = Instantiate(prefab, position, Quaternion.identity, holder.transform);
+        spawned.GetComponent<PlayerInput>().enabled = false;
+        CharacterParentClass character = spawned.GetComponent<CharacterParentClass>();
+        setup(character);
+
+        spawned.transform.SetParent(null, true);
+        Destroy(holder);
+        return character;
+    }
+
+    public CharacterState ReadState(byte id, byte mask)
+    {
+        CharacterState.Flags flags = 0;
+        if (gameObject.activeSelf)
+        {
+            if (a.GetBool("IsMoving")) flags |= CharacterState.Flags.Moving;
+            if (a.GetBool("IsLeft")) flags |= CharacterState.Flags.FacingLeft;
+            if (a.GetBool("IsAttacking")) flags |= CharacterState.Flags.Attacking;
+        }
+        if (hitBox.activeSelf) flags |= CharacterState.Flags.HitboxOn;
+        if (isVisible) flags |= CharacterState.Flags.Visible;
+        if (!gameObject.activeSelf) flags |= CharacterState.Flags.Out;
+        if (IsDecoy) flags |= CharacterState.Flags.Decoy;
+
+        return new CharacterState
+        {
+            id = id,
+            mask = mask,
+            flags = flags,
+            lives = (byte)Mathf.Max(lives, 0),
+            position = transform.position,
+            angle = rotateTransform.eulerAngles.z,
+            hitboxAngle = hitBox.transform.localEulerAngles.z,
+            special = currentSpecial / maxSpecial
+        };
+    }
+
+    public void ShowState(CharacterState state)
+    {
+        if (!gameObject.activeSelf) return;
+
+        if (playerUI != null)
+        {
+            playerUI.SetLives(state.lives);
+            playerUI.SetSpecialBar(state.special);
+            playerUI.IsReady(state.special, 1f);
+        }
+
+        if (state.Has(CharacterState.Flags.Out))
+        {
+            if (playerUI != null) playerUI.Knockout();
+            gameObject.SetActive(false);
+            return;
+        }
+
+        transform.position = state.position;
+        rotateTransform.rotation = Quaternion.Euler(0f, 0f, state.angle);
+        hitBox.transform.localRotation = Quaternion.Euler(0f, 0f, state.hitboxAngle);
+        hitBox.SetActive(state.Has(CharacterState.Flags.HitboxOn));
+
+        a.SetBool("IsMoving", state.Has(CharacterState.Flags.Moving));
+        a.SetBool("IsLeft", state.Has(CharacterState.Flags.FacingLeft));
+        a.SetBool("IsAttacking", state.Has(CharacterState.Flags.Attacking));
+
+        bool visible = state.Has(CharacterState.Flags.Visible);
+        if (visible != isVisible) SetVisible(GetComponentsInChildren<SpriteRenderer>(true), visible);
+    }
+
+    // Sounds and visuals only. The host also passes them on to everyone who joined.
+    public void PlayEffect(CharacterEffect effect)
+    {
+        switch (effect)
+        {
+            case CharacterEffect.Swing: PlaySwingEffects(); break;
+            case CharacterEffect.Special: PlaySpecialEffects(); break;
+            case CharacterEffect.Hit: PlayHitEffects(); break;
+            case CharacterEffect.Fall: PlayFallEffects(); break;
+        }
+
+        OnlineGame.ReportEffect(this, effect);
+    }
+
+    protected virtual void PlaySwingEffects()
+    {
+        if (audioSource != null && swingPunch != null)
+        {
+            audioSource.PlayOneShot(swingPunch);
+        }
+    }
+
+    protected virtual void PlaySpecialEffects()
+    {
+        if (audioSource != null && attackClip != null)
+        {
+            audioSource.PlayOneShot(attackClip);
+        }
+    }
+
+    protected virtual void PlayHitEffects() { }
+
+    protected virtual void PlayFallEffects() { }
+
     // --- Input System Events ---
 
     public void OnMove(InputValue value)
     {
-        moveInput = value.Get<Vector2>();
-        print(moveInput);
+        SetMove(value.Get<Vector2>());
+    }
+
+    public void SetMove(Vector2 move)
+    {
+        moveInput = move;
         if (!moveInput.Equals(Vector2.zero))
         {
             a.SetBool("IsMoving", true);
@@ -282,9 +417,20 @@ public class CharacterParentClass : MonoBehaviour
         }*/
     }
 
+    public void SetLook(Vector2 direction)
+    {
+        lookInput = direction;
+        lookDir = direction;
+    }
+
     public void OnAttack(InputValue value)
     {
-        if (value.isPressed && !isRespawning && !IsSwinging && Time.time >= lastAttackTime + attackCooldown)
+        if (value.isPressed) TryAttack();
+    }
+
+    public void TryAttack()
+    {
+        if (!isRespawning && !IsSwinging && Time.time >= lastAttackTime + attackCooldown)
         {
             StartCoroutine(Attack());
         }
@@ -292,7 +438,12 @@ public class CharacterParentClass : MonoBehaviour
 
     public void OnSpecial(InputValue value)
     {
-        if (value.isPressed && !isRespawning && !IsSwinging && currentSpecial >= maxSpecial && !specialReady)
+        if (value.isPressed) TrySpecial();
+    }
+
+    public void TrySpecial()
+    {
+        if (!isRespawning && !IsSwinging && currentSpecial >= maxSpecial && !specialReady)
         {
             StartCoroutine(Special());
         }
@@ -302,6 +453,8 @@ public class CharacterParentClass : MonoBehaviour
 
     protected void FixedUpdate()
     {
+        if (IsPuppet) return;
+
         Move();
         Friction();
         
@@ -354,10 +507,7 @@ public class CharacterParentClass : MonoBehaviour
         Debug.Log(gameObject.name + " attacked with strength: " + hitStrength);
         // 1. Activate Hitbox Object via animation event or script
         hitBox.gameObject.SetActive(true);
-        if (audioSource != null && swingPunch != null)
-        {
-            audioSource.PlayOneShot(swingPunch);
-        }
+        PlayEffect(CharacterEffect.Swing);
     }
     private void OnCollisionEnter2D(Collision2D collision)
     {
@@ -403,12 +553,7 @@ public class CharacterParentClass : MonoBehaviour
     //special
     protected virtual void PerformSpecial()
     {
-        Debug.Log("RAHHHHHH");
         //PUT character special code here.
-        if (audioSource != null && attackClip != null)
-        {
-            audioSource.PlayOneShot(attackClip); // non?overlapping SFX [web:152][web:160]
-        }
     }
     // gain meter
     public void GainSpecial(float amount)
@@ -426,6 +571,7 @@ public class CharacterParentClass : MonoBehaviour
         {
             specialReady = true;
             PerformSpecial();
+            PlayEffect(CharacterEffect.Special);
             // Consume the meter
             currentSpecial = 1f;
             playerUI.SetSpecialBar(currentSpecial / maxSpecial);
@@ -439,7 +585,7 @@ public class CharacterParentClass : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D collision)
     {
         // Child hitboxes report here too, so only count the body itself leaving the ring
-        if(!isRespawning && collision.CompareTag("Boundary") && body.IsTouching(collision))
+        if(!IsPuppet && !isRespawning && collision.CompareTag("Boundary") && body.IsTouching(collision))
         {
             Death();
         }

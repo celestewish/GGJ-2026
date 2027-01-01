@@ -32,18 +32,6 @@ public class MusicManSpecial : CharacterParentClass
     // Inherited method
     protected override void PerformSpecial()
     {
-        Debug.Log("Ran");
-        // Play loud sound
-        if (audioSource != null && specialSfx != null)
-        {
-            audioSource.PlayOneShot(specialSfx, sfxVolume);
-        }
-
-        if (saxPrefab != null)
-        {
-            Instantiate(saxPrefab, transform.position, Quaternion.identity);
-        }
-
         // Find all enemies in radius
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, specialRadius, enemyLayer);
 
@@ -61,16 +49,28 @@ public class MusicManSpecial : CharacterParentClass
             Vector2 direction = (enemyRb.position - (Vector2)transform.position).normalized;
             enemy.TakeKnockback(direction, knockbackForce);
         }
+    }
+    protected override void PlaySpecialEffects()
+    {
+        // Play loud sound
+        if (audioSource != null && specialSfx != null)
+        {
+            audioSource.PlayOneShot(specialSfx, sfxVolume);
+        }
+
+        if (saxPrefab != null)
+        {
+            Instantiate(saxPrefab, transform.position, Quaternion.identity);
+        }
 
         if (shockwavePrefab != null)
         {
             Instantiate(shockwavePrefab, transform.position, Quaternion.identity);
         }
     }
-    protected override void Death()
+
+    protected override void PlayFallEffects()
     {
         Instantiate(ConfettiPrefab, transform.position, Quaternion.identity);
-        base.Death();
-      
     }
 }

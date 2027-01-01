@@ -83,6 +83,16 @@ public class DrunkSpecial : CharacterParentClass
         specialRoutine = StartCoroutine(SpecialDuration());
     }
 
+    protected override void PlaySpecialEffects()
+    {
+        base.PlaySpecialEffects();
+
+        if (bubblePrefab != null)
+        {
+            Instantiate(bubblePrefab, transform.position, Quaternion.identity);
+        }
+    }
+
     protected override void ResetSpecial()
     {
         if (specialRoutine != null) StopCoroutine(specialRoutine);
@@ -96,17 +106,6 @@ public class DrunkSpecial : CharacterParentClass
     private IEnumerator SpecialDuration()
     {
         hitStrength = drunkHitStrength;
-
-        // Play special sound if assigned
-        if (audioSource != null && attackClip != null)
-        {
-            audioSource.PlayOneShot(attackClip); // non‑overlapping SFX [web:152][web:160]
-        }
-
-        if (bubblePrefab != null)
-        {
-            Instantiate(bubblePrefab, transform.position, Quaternion.identity);
-        }
 
         float time = 0;
         while (time < specialDuration)
@@ -139,11 +138,9 @@ public class DrunkSpecial : CharacterParentClass
         controlsInverted = false;
     }
 
-    protected override void Death()
+    protected override void PlayFallEffects()
     {
         Instantiate(ConfettiPrefab, transform.position, Quaternion.identity);
-        base.Death();
-        
     }
 
 

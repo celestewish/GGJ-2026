@@ -166,7 +166,8 @@ public class SelectionCursor : MonoBehaviour
 
     private void OnDisable()
     {
-        InputSystem.RemoveDevice(vMouse);
+        // Only gamepad cursors have a virtual mouse
+        if (vMouse != null) InputSystem.RemoveDevice(vMouse);
     }
 
     public void SetGameManager(GameManager gameManager)
