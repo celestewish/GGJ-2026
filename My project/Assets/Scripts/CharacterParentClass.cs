@@ -78,9 +78,9 @@ public class CharacterParentClass : MonoBehaviour
 
     protected virtual void Awake()
     {
-        gameManager = GameManager.Instance != null ? GameManager.Instance : FindFirstObjectByType<GameManager>();
+        gameManager = GameManager.Instance;
 
-        PlayerUIManager barManager = FindFirstObjectByType<PlayerUIManager>();
+        PlayerUIManager barManager = FindAnyObjectByType<PlayerUIManager>();
         if (barManager != null && !IsDecoy)
         {
             playerUI = barManager.GetCurrentPlayerUI();

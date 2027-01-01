@@ -159,7 +159,7 @@ public class GameManager : MonoBehaviour
         SelectionCursor s = p.gameObject.GetComponent<SelectionCursor>();
         if (s != null)
         {
-            s.transform.SetParent(FindFirstObjectByType<Canvas>().transform);
+            s.transform.SetParent(FindAnyObjectByType<Canvas>().transform);
 
             (s.transform as RectTransform).anchoredPosition = new Vector2(Screen.width / 2, Screen.height / 2);
             s.SetColor(colors[p.playerIndex]);
@@ -195,7 +195,7 @@ public class GameManager : MonoBehaviour
     {
         yield return new WaitForSeconds(0.1f);
 
-        PlayerSpawn playerSpawn = FindFirstObjectByType<PlayerSpawn>();
+        PlayerSpawn playerSpawn = FindAnyObjectByType<PlayerSpawn>();
         if(playerSpawn)
         {
             activePlayerArray = playerSpawn.SpawnPlayers(pDataArray, playerPrefabArray);

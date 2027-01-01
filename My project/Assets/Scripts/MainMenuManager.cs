@@ -14,7 +14,7 @@ public class MainMenuManager : MonoBehaviour
 
     private void Start()
     {
-        g = FindFirstObjectByType<GameManager>();
+        g = GameManager.Instance;
 
         if (g == null)
         {

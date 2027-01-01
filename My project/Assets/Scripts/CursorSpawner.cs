@@ -14,7 +14,7 @@ public class CursorSpawner : MonoBehaviour
     {
         if (manager == null)
         {
-            manager = FindFirstObjectByType<PlayerInputManager>();
+            manager = GameManager.Instance.manager;
         }
 
         manager.EnableJoining();
@@ -34,10 +34,10 @@ public class CursorSpawner : MonoBehaviour
     {
         if (manager == null)
         {
-            manager = FindFirstObjectByType<PlayerInputManager>();
+            manager = GameManager.Instance.manager;
         }
 
-        gameManager = FindFirstObjectByType<GameManager>();
+        gameManager = GameManager.Instance;
         if (gameManager != null)
         {
             //manager.onPlayerJoined += gameManager.playerJoin;
@@ -66,7 +66,7 @@ public class CursorSpawner : MonoBehaviour
     public void CursorSpawned(PlayerInput input)
     {
         SelectionCursor s = input.gameObject.GetComponent<SelectionCursor>();
-        s.transform.SetParent(FindFirstObjectByType<Canvas>().transform);
+        s.transform.SetParent(FindAnyObjectByType<Canvas>().transform);
 
         (s.transform as RectTransform).anchoredPosition = new Vector2(Screen.width / 2, Screen.height / 2);
         s.SetColor(colors[input.playerIndex]);

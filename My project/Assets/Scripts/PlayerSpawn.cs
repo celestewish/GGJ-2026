@@ -90,7 +90,7 @@ public class PlayerSpawn : MonoBehaviour
             center += (Vector2)spawn.position / spawnPositions.Length;
         }
 
-        CharacterParentClass[] others = FindObjectsByType<CharacterParentClass>(FindObjectsSortMode.None);
+        CharacterParentClass[] others = FindObjectsByType<CharacterParentClass>();
         Vector2 best = center;
         float bestDistance = -1f;
 

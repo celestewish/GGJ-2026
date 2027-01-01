@@ -53,7 +53,7 @@ public class OnlineMenu : MonoBehaviour
 
     private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        MainMenuManager menu = FindFirstObjectByType<MainMenuManager>();
+        MainMenuManager menu = FindAnyObjectByType<MainMenuManager>();
         if (menu != null)
         {
             menu.gameObject.AddComponent<OnlineMenu>();
@@ -61,7 +61,7 @@ public class OnlineMenu : MonoBehaviour
         else if (OnlineGame.IsOnline && scene.name == "EndScene")
         {
             // Lets a gamepad press the only button
-            Button back = FindFirstObjectByType<Button>();
+            Button back = FindAnyObjectByType<Button>();
             if (back != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(back.gameObject);
         }
     }
@@ -99,7 +99,7 @@ public class OnlineMenu : MonoBehaviour
     // online screens get their own copy. In it, moving the mouse doesn't move the selection.
     private void UseOwnControls()
     {
-        uiInput = FindFirstObjectByType<InputSystemUIInputModule>();
+        uiInput = FindAnyObjectByType<InputSystemUIInputModule>();
         if (uiInput == null || uiInput.actionsAsset == null) return;
 
         sharedActions = uiInput.actionsAsset;

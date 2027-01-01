@@ -140,11 +140,11 @@ public class SelectionCursor : MonoBehaviour
     {
         pi = GetComponent<PlayerInput>();
         rt = GetComponent<RectTransform>();
-        Canvas canvas = FindFirstObjectByType<Canvas>();
+        Canvas canvas = FindAnyObjectByType<Canvas>();
         canvasRT = canvas.GetComponent<RectTransform>();
         raycaster = canvas.GetComponent<GraphicRaycaster>();
 
-        mainMenuManager = FindFirstObjectByType<MainMenuManager>();
+        mainMenuManager = FindAnyObjectByType<MainMenuManager>();
 
         if (pi.currentControlScheme.Equals("Gamepad"))
         {
