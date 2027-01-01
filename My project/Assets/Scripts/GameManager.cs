@@ -18,6 +18,9 @@ public class GameManager : MonoBehaviour
     public string gameSceneName;
     public Color[] colors;
 
+    [SerializeField] private int livesPerPlayer = 5;
+    public int LivesPerPlayer => livesPerPlayer;
+
     private int playersStillAlive = 0;
     private PlayerData[] remainingPlayers;
     private PlayerData[] gameEndPositions = new PlayerData[4];
@@ -228,6 +231,9 @@ public class GameManager : MonoBehaviour
 
     public void KnockoutPlayer(PlayerData player)
     {
+        // The match is already decided
+        if (playersStillAlive <= 1) return;
+
         print("Knockout Player");
         print(player.playerIndex + ", " + player.controlScheme + ", " + player.charID);
         gameEndPositions[playersStillAlive - 1] = player;

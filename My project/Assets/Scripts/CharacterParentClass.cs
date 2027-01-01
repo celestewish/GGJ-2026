@@ -55,14 +55,28 @@ public class CharacterParentClass : MonoBehaviour
     protected bool specialReady = false;
     protected bool doingSpecial = false;
 
-  
+    [Header("Respawn")]
+    [SerializeField] protected float respawnDelay = 1.5f;
+    [SerializeField] protected float respawnProtection = 1.5f;
+
+    protected int lives = 1;
+    protected bool isRespawning = false;
+    private float protectedUntil = -999f;
+    private Vector2 spawnPoint;
+    private Collider2D body;
+
+    // Decoys are the Trickster's clones: no player, no UI, no lives
+    public bool IsDecoy { get; set; }
+
+    // A punch and a special can share a hitbox, so only one runs at a time
+    protected virtual bool IsSwinging => isAttacking;
 
     protected virtual void Awake()
     {
         gameManager = FindFirstObjectByType<GameManager>();
 
         PlayerUIManager barManager = FindFirstObjectByType<PlayerUIManager>();
-        if (barManager != null)
+        if (barManager != null && !IsDecoy)
         {
             playerUI = barManager.GetCurrentPlayerUI();
             if(playerUI != null)
@@ -79,6 +93,7 @@ public class CharacterParentClass : MonoBehaviour
         }
 
         rb = GetComponent<Rigidbody2D>();
+        body = GetComponent<Collider2D>();
         a = GetComponent<Animator>();
         // Set drag to simulate friction
         rb.linearDamping = friction;
@@ -89,12 +104,24 @@ public class CharacterParentClass : MonoBehaviour
         currentSpecial = 1f;
         maxSpecial = 100f;
         specialRechargeRate = maxSpecial / specialCooldown;
-        playerUI.SetSpecialBar(currentSpecial / maxSpecial);
+        if (playerUI != null) playerUI.SetSpecialBar(currentSpecial / maxSpecial);
 
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
 
+    }
+
+    // Runs after PlayerSpawn has placed the character
+    protected virtual void Start()
+    {
+        spawnPoint = transform.position;
+
+        if (!IsDecoy && gameManager != null)
+        {
+            lives = gameManager.LivesPerPlayer;
+            if (playerUI != null) playerUI.SetLives(lives);
+        }
     }
 
     public void SetPlayerData(PlayerData playerData)
@@ -104,6 +131,8 @@ public class CharacterParentClass : MonoBehaviour
 
     protected virtual void Update()
     {
+        if (IsDecoy) return;
+
         GainSpecial(currentSpecial);
         playerUI.IsReady(currentSpecial, maxSpecial);
         //Death();
@@ -124,8 +153,29 @@ public class CharacterParentClass : MonoBehaviour
         {
             this.gameObject.SetActive(false);
         }*/
-        if (this.gameObject.activeSelf)
+        if (IsDecoy)
         {
+            Destroy(gameObject);
+            return;
+        }
+
+        if (this.gameObject.activeSelf && !isRespawning)
+        {
+            lives--;
+            playerUI.SetLives(lives);
+
+            if (lives > 0)
+            {
+                if (CrowdUI != null)
+                {
+                    CrowdUI.CrowdCheer();
+                }
+
+                ResetSpecial();
+                StartCoroutine(Respawn());
+                return;
+            }
+
             this.gameObject.SetActive(false);
             playerUI.Knockout();
 
@@ -138,6 +188,49 @@ public class CharacterParentClass : MonoBehaviour
         }
     }
 
+
+    // Clears anything a special left running when its player is knocked off
+    protected virtual void ResetSpecial() { }
+
+    // The object stays active so PlayerInput keeps its controller
+    private IEnumerator Respawn()
+    {
+        isRespawning = true;
+        rb.linearVelocity = Vector2.zero;
+        rb.simulated = false;
+        hitBox.gameObject.SetActive(false);
+        SpriteRenderer[] sprites = GetComponentsInChildren<SpriteRenderer>();
+        SetVisible(sprites, false);
+
+        yield return new WaitForSeconds(respawnDelay);
+
+        Vector2 position = PlayerSpawn.Instance != null ? PlayerSpawn.Instance.GetRespawnPoint(this) : spawnPoint;
+        transform.position = position;
+        rb.position = position;
+        rb.linearVelocity = Vector2.zero;
+        rb.simulated = true;
+        isRespawning = false;
+        protectedUntil = Time.time + respawnProtection;
+
+        // Blink while protected
+        bool visible = true;
+        while (Time.time < protectedUntil && !isRespawning)
+        {
+            SetVisible(sprites, visible);
+            visible = !visible;
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        if (!isRespawning) SetVisible(sprites, true);
+    }
+
+    private void SetVisible(SpriteRenderer[] sprites, bool visible)
+    {
+        foreach (SpriteRenderer sprite in sprites)
+        {
+            if (sprite != null) sprite.enabled = visible;
+        }
+    }
 
     // --- Input System Events ---
 
@@ -191,7 +284,7 @@ public class CharacterParentClass : MonoBehaviour
 
     public void OnAttack(InputValue value)
     {
-        if (value.isPressed && !isAttacking && Time.time >= lastAttackTime + attackCooldown)
+        if (value.isPressed && !isRespawning && !IsSwinging && Time.time >= lastAttackTime + attackCooldown)
         {
             StartCoroutine(Attack());
         }
@@ -199,7 +292,7 @@ public class CharacterParentClass : MonoBehaviour
 
     public void OnSpecial(InputValue value)
     {
-        if (value.isPressed && currentSpecial >= maxSpecial && !specialReady)
+        if (value.isPressed && !isRespawning && !IsSwinging && currentSpecial >= maxSpecial && !specialReady)
         {
             StartCoroutine(Special());
         }
@@ -298,6 +391,8 @@ public class CharacterParentClass : MonoBehaviour
     public virtual void TakeKnockback(Vector2 direction, float force)
     {
        // Knockback
+        if (isRespawning || Time.time < protectedUntil) return;
+
         // Reduce force based on weight
         float finalForce = force / weight;
         rb.AddForce(direction * finalForce, ForceMode2D.Impulse);
@@ -330,7 +425,6 @@ public class CharacterParentClass : MonoBehaviour
         if (currentSpecial >= maxSpecial && !specialReady)
         {
             specialReady = true;
-            hitBox.gameObject.SetActive(true);
             PerformSpecial();
             // Consume the meter
             currentSpecial = 1f;
@@ -338,14 +432,14 @@ public class CharacterParentClass : MonoBehaviour
             playerUI.IsReady(currentSpecial, maxSpecial);
             yield return new WaitForSeconds(1f);
             specialReady = false;
-            hitBox.gameObject.SetActive(false);
             playerUI.IsReady(currentSpecial, maxSpecial);
         }
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if(collision.CompareTag("Boundary"))
+        // Child hitboxes report here too, so only count the body itself leaving the ring
+        if(!isRespawning && collision.CompareTag("Boundary") && body.IsTouching(collision))
         {
             Death();
         }

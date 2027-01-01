@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -19,6 +20,8 @@ public class PlayerUI : MonoBehaviour
 
 
     public int playerID = -1;
+
+    private readonly List<GameObject> lifeIcons = new List<GameObject>();
 
     public void InitSpecialBar(int playerID, CharacterData data)
     {
@@ -47,6 +50,34 @@ public class PlayerUI : MonoBehaviour
     public void SetSpecialBar(float value)
     {
         specialBar.value = value;
+    }
+
+    // One small mask per life left
+    public void SetLives(int lives)
+    {
+        while (lifeIcons.Count < lives)
+        {
+            GameObject icon = new GameObject("Life", typeof(RectTransform), typeof(Image));
+            icon.transform.SetParent(maskSprite.transform, false);
+
+            Image image = icon.GetComponent<Image>();
+            image.sprite = maskSprite.sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+
+            float size = maskSprite.rectTransform.rect.width * 0.19f;
+            RectTransform rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 0f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.sizeDelta = new Vector2(size, size);
+            rect.anchoredPosition = new Vector2(lifeIcons.Count * size, -22f); // Just under the special bar
+            lifeIcons.Add(icon);
+        }
+
+        for (int i = 0; i < lifeIcons.Count; i++)
+        {
+            lifeIcons[i].SetActive(i < lives);
+        }
     }
 
     public void Knockout()

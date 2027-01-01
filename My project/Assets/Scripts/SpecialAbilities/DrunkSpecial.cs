@@ -21,6 +21,8 @@ public class DrunkSpecial : CharacterParentClass
     private bool controlsInverted = false;
 
     private float defaultHitStrength;
+    private Coroutine specialRoutine;
+    private Coroutine inversionRoutine;
 
     protected override void Awake()
     {
@@ -31,8 +33,9 @@ public class DrunkSpecial : CharacterParentClass
     }
 
     //RAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-    private void Start()
+    protected override void Start()
     {
+        base.Start();
         defaultHitStrength = hitStrength;
     }
 
@@ -77,7 +80,17 @@ public class DrunkSpecial : CharacterParentClass
     protected override void PerformSpecial()
     {
         doingSpecial = true;
-        StartCoroutine(SpecialDuration());
+        specialRoutine = StartCoroutine(SpecialDuration());
+    }
+
+    protected override void ResetSpecial()
+    {
+        if (specialRoutine != null) StopCoroutine(specialRoutine);
+        if (inversionRoutine != null) StopCoroutine(inversionRoutine);
+
+        controlsInverted = false;
+        doingSpecial = false;
+        hitStrength = defaultHitStrength;
     }
 
     private IEnumerator SpecialDuration()
@@ -104,7 +117,7 @@ public class DrunkSpecial : CharacterParentClass
                 if (Random.value < p)
                 {
                     Debug.Log("Inverted");
-                    StartCoroutine(InvertControlsTemporarily());
+                    inversionRoutine = StartCoroutine(InvertControlsTemporarily());
                 }
             }
 

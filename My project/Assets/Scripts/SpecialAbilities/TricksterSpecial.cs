@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class TricksterSpecial : CharacterParentClass
 {
@@ -6,6 +8,7 @@ public class TricksterSpecial : CharacterParentClass
     [SerializeField] private GameObject purpleClonePrefab;
     [SerializeField] private GameObject greenClonePrefab;
     [SerializeField] private GameObject goldClonePrefab;
+    [SerializeField] private float decoyLifetime = 8f;
 
     // Offset so it doesn’t spawn exactly on top of the player
     [SerializeField] private Vector2 spawnOffset = new Vector2(0.5f, 0f);
@@ -45,21 +48,32 @@ public class TricksterSpecial : CharacterParentClass
         {
             Instantiate(poofPrefab, transform.position + Vector3.up * 0.2f, Quaternion.identity);
         }
-        Instantiate(prefabToSpawn, spawnPos, spawnRot);
+        SpawnDecoy(prefabToSpawn, spawnPos, spawnRot);
+    }
+
+    // The clones reuse the playable prefabs, so they must not join the match as players
+    private void SpawnDecoy(GameObject prefab, Vector3 position, Quaternion rotation)
+    {
+        GameObject holder = new GameObject("DecoyHolder");
+        holder.SetActive(false);
+
+        GameObject decoy = Instantiate(prefab, position, rotation, holder.transform);
+        decoy.GetComponent<CharacterParentClass>().IsDecoy = true;
+        decoy.GetComponent<PlayerInput>().enabled = false;
+        decoy.transform.SetParent(null, true);
+
+        Destroy(holder);
+        Destroy(decoy, decoyLifetime);
     }
 
     private GameObject GetRandomClonePrefab()
     {
-        // Choose between 0,1,2
-        int index = Random.Range(0, 3);
+        List<GameObject> options = new List<GameObject>();
+        if (purpleClonePrefab != null) options.Add(purpleClonePrefab);
+        if (greenClonePrefab != null) options.Add(greenClonePrefab);
+        if (goldClonePrefab != null) options.Add(goldClonePrefab);
 
-        switch (index)
-        {
-            case 0: return purpleClonePrefab;
-            case 1: return greenClonePrefab;
-            case 2: return goldClonePrefab;
-        }
-        return null;
+        return options.Count > 0 ? options[Random.Range(0, options.Count)] : null;
     }
 
     protected override void Death()

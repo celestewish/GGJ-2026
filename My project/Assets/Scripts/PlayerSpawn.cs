@@ -6,6 +6,8 @@ using System.Collections.Generic;
 public class PlayerSpawn : MonoBehaviour
 {
 
+    public static PlayerSpawn Instance { get; private set; }
+
     int index = 0;
     [SerializeField] Transform[] spawnPositions;
     [SerializeField] PlayerUIManager specialBarManager;
@@ -14,6 +16,11 @@ public class PlayerSpawn : MonoBehaviour
     PlayerData[] playerDatas;
 
     CharacterParentClass[] players;
+
+    void Awake()
+    {
+        Instance = this;
+    }
 
      void Start()
     {
@@ -48,6 +55,39 @@ public class PlayerSpawn : MonoBehaviour
         manager.DisableJoining();
 
         return players;
+    }
+
+    // The spawn furthest from everyone else, pulled in from the edge of the float
+    public Vector2 GetRespawnPoint(CharacterParentClass respawning)
+    {
+        Vector2 center = Vector2.zero;
+        foreach (Transform spawn in spawnPositions)
+        {
+            center += (Vector2)spawn.position / spawnPositions.Length;
+        }
+
+        CharacterParentClass[] others = FindObjectsByType<CharacterParentClass>(FindObjectsSortMode.None);
+        Vector2 best = center;
+        float bestDistance = -1f;
+
+        foreach (Transform spawn in spawnPositions)
+        {
+            Vector2 point = Vector2.Lerp(spawn.position, center, 0.4f);
+            float nearest = float.MaxValue;
+            foreach (CharacterParentClass other in others)
+            {
+                if (other == respawning) continue;
+                nearest = Mathf.Min(nearest, Vector2.Distance(point, other.transform.position));
+            }
+
+            if (nearest > bestDistance)
+            {
+                bestDistance = nearest;
+                best = point;
+            }
+        }
+
+        return best;
     }
 
     public void SwitchtoNextSpawnCharacter(PlayerInput input)

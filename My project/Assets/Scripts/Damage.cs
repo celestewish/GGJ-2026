@@ -9,7 +9,7 @@ public class Damage : MonoBehaviour
     {
         
         print("HitBox collided with " + collision.gameObject.name);
-        if(collision.CompareTag("HurtBox") && collision.transform.parent.parent != null && collision.transform.parent.parent.name != currentPlayer.playerName)
+        if(collision.CompareTag("HurtBox") && collision.transform.parent.parent != null && collision.transform.parent.parent != currentPlayer.transform)
         {
             //Weight
             CharacterParentClass attackedPlayer = collision.transform.parent.parent.GetComponent<CharacterParentClass>();

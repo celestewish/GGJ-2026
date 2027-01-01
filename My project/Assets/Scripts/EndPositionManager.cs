@@ -17,6 +17,9 @@ public class EndPositionManager : MonoBehaviour
             PlayerData[] playerPositions = gameManager.GetGameEndPlayerPositions();
             for( int i = 0; i < playerPositions.Length; i++ )
             {
+                // The podium only has three places
+                if (endPositions[i] == null) continue;
+
                 if (playerPositions[i].playerIndex != -1)
                 {
                     endPositions[i].SetCharacter(playerPositions[i].characterData);

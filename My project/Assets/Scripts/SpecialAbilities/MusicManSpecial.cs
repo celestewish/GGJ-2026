@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class MusicManSpecial : CharacterParentClass
@@ -47,13 +48,18 @@ public class MusicManSpecial : CharacterParentClass
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, specialRadius, enemyLayer);
 
         // Apply knockback to each enemy
+        HashSet<CharacterParentClass> alreadyHit = new HashSet<CharacterParentClass>();
         foreach (Collider2D hit in hits)
         {
             Rigidbody2D enemyRb = hit.attachedRigidbody;
             if (enemyRb == null) continue;
 
+            // Players have several colliders, so only push each one once
+            CharacterParentClass enemy = enemyRb.GetComponent<CharacterParentClass>();
+            if (enemy == null || enemy == this || !alreadyHit.Add(enemy)) continue;
+
             Vector2 direction = (enemyRb.position - (Vector2)transform.position).normalized;
-            enemyRb.AddForce(direction * knockbackForce, ForceMode2D.Impulse);
+            enemy.TakeKnockback(direction, knockbackForce);
         }
 
         if (shockwavePrefab != null)
